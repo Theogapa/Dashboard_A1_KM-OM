@@ -1,19 +1,24 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Area 1 performance dashboard</title>
+<title>Area 1 Performance Dashboard 2026</title>
+<meta name="claude:search" content="A Power BI style KPI dashboard for Area 1 with pages for Kontrak Manajemen, Operation, operating cost, vandalism and field partners. People switch sheets, filter by region, read charts and scorecards against targets, upload a new Excel file, and export pages to PowerPoint. White background with blue bars, dashed target lines and green or red status labels.">
 <style>
 :root{--blue:#118dff;--navy:#12239e;--ink:#1f1f1f;--mut:#666;--line:#dedede;--soft:#f3f2f1;--ok:#1a7a45;--okb:#e1f3e8;--no:#c4314b;--nob:#fde3e8;--est:#767676}
 *{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
 button,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid #8cc6ff;outline-offset:2px}
-header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:4px solid var(--blue);display:flex;gap:16px;align-items:center;padding:14px 28px}
-.logo{width:52px;height:52px;border-radius:8px;background:var(--navy);color:#fff;font-weight:700;font-size:20px;display:grid;place-items:center;flex:none}
-h1{font-size:28px;line-height:1.15;margin:0}header p{margin:3px 0 0;color:var(--mut)}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(90deg,#a8132b,#7c0d1d);color:#fff;display:flex;gap:16px;align-items:center;padding:14px 28px}
+.logo{width:52px;height:52px;border-radius:8px;background:#fff;color:#a8132b;font-weight:700;font-size:20px;display:grid;place-items:center;flex:none}
+h1{font-size:28px;line-height:1.15;margin:0}header p{margin:3px 0 0;color:#ffdfe3}
 .acts{margin-left:auto;display:flex;gap:10px;flex:none}
 .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:11px 18px;font-weight:600;cursor:pointer;white-space:nowrap}.btn:hover{background:var(--soft)}
 .btn.pri{background:var(--blue);border-color:var(--blue);background:#0f7fe6;color:#fff}.btn.pri:hover{background:#0b6cc5}
-.dl{position:relative}#menu{position:absolute;right:0;top:calc(100% + 6px);width:340px;max-width:92vw;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0003;padding:8px;z-index:40}
-#menu p{margin:8px 10px 4px;font-size:13px;font-weight:700;color:var(--mut)}#menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:7px;padding:9px 10px;cursor:pointer;overflow-wrap:anywhere}#menu button:hover{background:#eef1fc}#menu small{display:block;color:var(--mut);font-size:13px}
+.hb{display:inline-flex;align-items:center;gap:8px;border:1px solid #ffffff73;background:#ffffff24;color:#fff;border-radius:9px;padding:11px 18px;font-weight:600;cursor:pointer;white-space:nowrap}.hb:hover{background:#ffffff3d}
+.hb.pri{background:#fff;border-color:#fff;color:#b5172f}.hb.pri:hover{background:#ffe9ec}.hb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+header :focus-visible{outline:3px solid #fff;outline-offset:2px}
+.dl{position:relative}.menu{position:absolute;right:0;top:calc(100% + 6px);width:330px;max-width:92vw;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px #0003;padding:8px;z-index:40}
+.reset{border:0;background:none;color:var(--mut);text-decoration:underline;cursor:pointer;padding:6px;margin:14px 0 0 2px;font-size:13.5px}
+.menu p{margin:8px 10px 4px;font-size:13px;font-weight:700;color:var(--mut)}.menu button{display:block;width:100%;text-align:left;border:0;background:none;border-radius:7px;padding:9px 10px;cursor:pointer;overflow-wrap:anywhere}.menu button:hover{background:#eef1fc}.menu small{display:block;color:var(--mut);font-size:13px}
 .app{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100vh - 84px)}
 aside{background:#fafafa;border-right:1px solid var(--line);padding:24px 14px}
 .side{position:sticky;top:108px;max-height:calc(100vh - 120px);overflow:auto;padding:3px}
@@ -55,12 +60,12 @@ main{padding:24px 28px 60px;min-width:0}
 .empty{padding:40px;text-align:center;color:var(--mut);border:1px dashed #ccc;border-radius:12px}
 @media(max-width:1180px){.app{grid-template-columns:240px minmax(0,1fr)}.filters{margin-left:0}}
 @media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){header{flex-wrap:wrap;position:static;padding:14px 16px}h1{font-size:21px}.logo{width:44px;height:44px}.acts{margin:0;width:100%}.acts{flex-wrap:wrap}.acts>.btn,.dl{flex:1 1 40%}.acts .btn{padding:11px 8px}.dl .btn{width:100%}.app{display:block}aside{border-right:0;border-bottom:1px solid var(--line);padding:14px}.side{position:static;max-height:none}.seg{margin-bottom:14px}.seg button{min-height:44px}nav{display:flex;overflow:auto;gap:4px;padding-bottom:4px}nav button{width:auto;white-space:nowrap;padding:10px 12px;margin:0;border-left:0}nav hr{display:none}.capn{display:none}main{padding:18px 14px 40px}.card{padding:14px 12px}}
+@media(max-width:760px){header{flex-wrap:wrap;position:static;padding:14px 16px}h1{font-size:21px}.logo{width:44px;height:44px}.acts{margin:0;width:100%}.acts{flex-wrap:wrap}.acts{flex-wrap:nowrap;gap:6px}.acts>.hb,.dl{flex:1 1 0}.acts .hb{padding:10px 4px;font-size:14px;gap:5px;justify-content:center;width:100%}.app{display:block}aside{border-right:0;border-bottom:1px solid var(--line);padding:14px}.side{position:static;max-height:none}.seg{margin-bottom:14px}.seg button{min-height:44px}nav{display:flex;overflow:auto;gap:4px;padding-bottom:4px}nav button{width:auto;white-space:nowrap;padding:10px 12px;margin:0;border-left:0}nav hr{display:none}.capn{display:none}main{padding:18px 14px 40px}.card{padding:14px 12px}}
 @media print{aside,.acts,.filters{display:none}.app{display:block}header{position:static}.card{break-inside:avoid}}
 </style></head><body>
-<header><div class="logo">A1</div><div style="min-width:0;flex:1"><h1>Area 1 performance dashboard</h1><p id="src"></p></div>
-<div class="acts"><button class="btn pri" id="up">Upload Excel / CSV</button><button class="btn" id="emb">Use embedded data</button><div class="dl"><button class="btn" id="dl" aria-haspopup="true" aria-expanded="false" aria-controls="menu">Download ▾</button><div id="menu" hidden></div></div><input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv" hidden></div></header>
-<div class="app"><aside><div class="side"><p class="cap">SHEET</p><div class="seg" id="seg"></div><p class="cap capn">INDICATORS</p><nav id="nav" aria-label="Indicators"></nav></div></aside><main id="main"></main></div>
+<header><div class="logo">A1</div><div style="min-width:0;flex:1"><h1 id="ttl">Area 1 Performance Dashboard 2026</h1><p id="src"></p></div>
+<div class="acts"><button class="hb pri" id="up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6M4 20h16"/></svg>Upload Excel</button><div class="dl"><button class="hb" id="xl" aria-haspopup="true" aria-expanded="false">Export Excel</button><div class="menu" id="m-xl" hidden></div></div><div class="dl"><button class="hb" id="ppt" aria-haspopup="true" aria-expanded="false">Export PPT</button><div class="menu" id="m-ppt" hidden></div></div><input type="file" id="file" accept=".xlsx,.xlsm,.xls,.csv" hidden></div></header>
+<div class="app"><aside><div class="side"><p class="cap">MENU</p><div class="seg" id="seg"></div><p class="cap capn">INDICATORS</p><nav id="nav" aria-label="Indicators"></nav><button class="reset" id="emb">Use embedded data</button></div></aside><main id="main"></main></div>
 <div id="toast" role="status"></div><div id="drop">Drop the Excel or CSV file to update the dashboard</div>
 <script>
 /*
@@ -477,7 +482,8 @@ function views(k){
 const VIEW={km:kmView,op:opView,cost:costView,van:vanView,flm:flmView};
 function render(){
   live.forEach(c=>c.dispose());live=[];Q=[];const k=S.sheet;
-  $('#src').textContent=`${Object.keys(SHEETS).filter(i=>D[i]).map(i=>SHEETS[i]).join(', ')}, ${D[k]?yearOf(k):''} · ${SRC[k]||'no data'}`;
+  $('#src').textContent=(HOST.info?HOST.info+' · ':'')+`${Object.keys(SHEETS).filter(i=>D[i]).map(i=>SHEETS[i]).join(', ')}, ${D[k]?yearOf(k):''}`;
+  {const yr=D.km?.year||(D[k]?yearOf(k):2026);$('#ttl').textContent=`Area 1 Performance Dashboard ${yr}`;document.title=`Area 1 Performance Dashboard ${yr}`}
   $('#seg').innerHTML=Object.entries(SHEETS).map(([i,n])=>`<button data-s="${i}" aria-pressed="${i===k}">${n}</button>`).join('');
   if(!D[k]){$('#nav').innerHTML='';$('#main').innerHTML=`<div class="empty">The file has no ${SHEETS[k]} sheet.</div>`;return}
   if(S.region!=='All'&&!(D[k].regs||[]).includes(S.region))S.region='All';
@@ -496,36 +502,69 @@ function embedded(){D={};SRC={};CUT={};FILE={};EMBEDDED.files.forEach(ingest);Ob
 async function load(f){
   try{const csv=/\.csv$/i.test(f.name);if(!csv&&!/\.xls[xm]?$/i.test(f.name))throw Error('Choose an .xlsx, .xls or .csv file.');
     const o={name:f.name,mod:f.lastModified,csv,b:u2b(new Uint8Array(await f.arrayBuffer()))},got=ingest(o);o.got=got;if(!got.includes(S.sheet))S.sheet=got[0];
+    const miss=Object.keys(SHEETS).filter(k=>!got.includes(k)),msg=`${f.name} loaded: ${got.map(k=>SHEETS[k]).join(', ')}.`+(miss.length?` Not in this file, so unchanged: ${miss.map(k=>SHEETS[k]).join(', ')}.`:'');
+    if(HOST.assets&&HOST.doc){render();toast('Publishing '+f.name+' for everyone…');await publishShared(o);toast(msg+' Published: everyone with the link now sees this data.');return}
     store.set([...store.get().filter(x=>!x.got.every(g=>got.includes(g))),o]);render();
-    const miss=Object.keys(SHEETS).filter(k=>!got.includes(k));toast(`${f.name} loaded: ${got.map(k=>SHEETS[k]).join(', ')}.`+(miss.length?` Not in this file, so unchanged: ${miss.map(k=>SHEETS[k]).join(', ')}.`:''));
+    toast(msg+(HOST.on?' Only you see this upload. The owner or an editor can publish data for everyone.':''));
   }catch(e){toast('The file could not be loaded. '+e.message,1)}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   const go=q=>{render();q&&document.querySelector(q)?.focus({preventScroll:true})};
-  if(b.id==='dl'){menu($('#menu').hidden);return}if(d.x){menu(false);return doExport(d.x)}
+  if(b.id==='xl'||b.id==='ppt'){openMenu(b.id);return}if(d.x){menu(false);return doExport(d.x)}
   if(d.s){S.sheet=d.s;S.view='overview';go(`[data-s="${d.s}"]`);scrollTo(0,0)}else if(d.v){S.view=d.v;go(`[data-v="${CSS.escape(d.v)}"]`);scrollTo(0,0)}else if(d.r){S.region=d.r;go(`[data-r="${CSS.escape(d.r)}"]`)}else if(d.m){S.mode=d.m;go(`[data-m="${d.m}"]`)}
-  else if(b.id==='up')$('#file').click();else if(b.id==='emb'){store.set([]);embedded();render();toast('Showing the embedded data: '+EMBEDDED.files.map(f=>f.name).join(', '))}});
+  else if(b.id==='up')$('#file').click();else if(b.id==='emb'){store.set([]);embedded();if(HOST.data){applyShared(HOST.data,1);toast('Showing the shared data.')}else{render();toast('Showing the embedded data: '+EMBEDDED.files.map(f=>f.name).join(', '))}}});
 document.addEventListener('change',e=>{if(e.target.id==='cut'){CUT[S.sheet]=+e.target.value;render();$('#cut').focus()}if(e.target.id==='file'&&e.target.files[0]){load(e.target.files[0]);e.target.value=''}});
 let dg=0;addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dg++;$('#drop').style.display='grid'}});addEventListener('dragleave',()=>{if(--dg<=0){dg=0;$('#drop').style.display='none'}});addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>{e.preventDefault();dg=0;$('#drop').style.display='none';e.dataTransfer.files[0]&&load(e.dataTransfer.files[0])});
 let rz;new ResizeObserver(()=>{clearTimeout(rz);rz=setTimeout(()=>live.forEach(c=>c.resize()),80)}).observe($('#main'));
+/* ============ hosted page: one shared dataset for every viewer ============
+   On claude.ai the page keeps the latest published Excel file in its own storage (assets + db).
+   The owner and editors publish by uploading; everyone else sees that data. Opened as a plain
+   .html file, none of this exists and the page works as before, from the embedded data. */
+const HOST={on:false,db:null,doc:null,assets:null,dl:null,data:null,info:''};
+async function publishShared(o){
+  try{const a=await HOST.assets.upload(new Blob([o.b],{type:'text/plain'}),{type:'text/plain'});
+    const prev=(HOST.data?.files||[]).filter(x=>!x.got.every(g=>o.got.includes(g))),files=[...prev,{name:o.name,mod:o.mod,csv:o.csv,got:o.got,asset:a.id}];
+    await HOST.doc.set({files,at:Date.now()});store.set([]);
+  }catch(e){toast('Loaded for you only: publishing for everyone failed. '+(e?.message||e?.code||''),1);throw e}
+}
+async function applyShared(d,force){
+  if(!d?.files?.length)return;if(!force&&HOST.data&&HOST.data.at===d.at)return;HOST.data=d;
+  try{const got=await Promise.all(d.files.map(async f=>{const t=await fetch('/_blob/'+f.asset);if(!t.ok)throw Error(f.name+' is no longer stored');return{...f,b:(await t.text()).trim()}}));
+    D={};SRC={};CUT={};FILE={};EMBEDDED.files.forEach(ingest);got.forEach(ingest);for(const o of store.get())try{ingest(o)}catch{}
+    const dt=new Date(d.at);HOST.info=`Shared data, published ${dt.getDate()} ${MON[dt.getMonth()]} ${dt.getFullYear()} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`+(store.get().length?' (plus your own upload)':'');render();
+  }catch(e){toast('The shared data could not be loaded. '+(e?.message||''),1)}
+}
+async function hostInit(){
+  const use=n=>window.claude.use(n).catch(()=>null),[db,as,dl]=await Promise.all(['db','assets','downloads'].map(use));
+  HOST.dl=dl;HOST.assets=as;if(!db){if(!dl)document.querySelectorAll('.dl').forEach(e=>e.hidden=true);return}
+  HOST.on=true;HOST.db=db;HOST.doc=db.doc('shared/current');$('#emb').textContent='Reset to shared data';
+  $('#up').title=as?'Uploads are published for everyone who opens this page':'Uploads are shown only to you';if(!dl)document.querySelectorAll('.dl').forEach(e=>e.hidden=true);
+  HOST.doc.onSnapshot(s=>{if(s.exists)applyShared(s.data())},e=>toast('The shared data could not be read. '+(e?.message||''),1));
+}
 /* ============ download menu ============ */
 const files=()=>[...new Set(Object.values(FILE))];
-function menu(open){const m=$('#menu');m.hidden=!open;$('#dl').setAttribute('aria-expanded',open);if(!open)return;
-  m.innerHTML=`<p>Excel data</p>${files().map((f,i)=>`<button data-x="file:${i}">${esc(f.name)}<small>Original file: ${esc(Object.keys(FILE).filter(k=>FILE[k]===f).map(k=>SHEETS[k]).join(', '))}</small></button>`).join('')}
-  <p>PowerPoint</p><button data-x="ppt:page">This page</button><button data-x="ppt:sheet">This sheet<small>${esc(SHEETS[S.sheet])}, all pages</small></button><button data-x="ppt:all">All sheets<small>Full report</small></button>
-  <p>For other users</p><button data-x="share">Dashboard to share (.html)<small>Contains the data shown now, including your upload and its Excel file</small></button>`;m.querySelector('button').focus()}
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#menu').hidden){menu(false);$('#dl').focus()}});
+const ITEM=(x,t,sm)=>`<button data-x="${x}">${esc(t)}${sm?`<small>${esc(sm)}</small>`:''}</button>`;
+function menu(kind){                                   // kind: 'xl', 'ppt' or false to close
+  for(const k of['xl','ppt']){const m=$('#m-'+k),on=k===kind;m.hidden=!on;$('#'+k).setAttribute('aria-expanded',on);if(!on)continue;
+    m.innerHTML=k==='xl'?`<p>Excel data</p>${files().map((f,i)=>ITEM('file:'+i,f.name,'Sheets: '+Object.keys(FILE).filter(s=>FILE[s]===f).map(s=>SHEETS[s]).join(', '))).join('')}${HOST.on?'':`<p>For other users</p>${ITEM('share','Dashboard to share (.html)','Contains the data shown now, including your upload and its Excel file')}`}`
+      :`<p>PowerPoint</p>${ITEM('ppt:page','This page',views(S.sheet).find(v=>v&&v[0]===S.view)?.[1]||'')}${ITEM('ppt:sheet','This sheet',SHEETS[S.sheet]+', all pages')}${ITEM('ppt:all','All sheets','Full report')}`;
+    m.querySelector('button').focus()}
+}
+function openMenu(k){if(!$('#m-'+k).hidden)return menu(false);if(k==='xl'&&HOST.on&&files().length===1)return doExport('file:0');menu(k)}
+document.addEventListener('keydown',e=>{const o=['xl','ppt'].find(k=>!$('#m-'+k).hidden);if(e.key==='Escape'&&o){menu(false);$('#'+o).focus()}});
 document.addEventListener('click',e=>{if(!e.target.closest('.dl'))menu(false)});
-function save(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function save(blob,name){
+  if(HOST.dl){try{await HOST.dl.save({filename:name,data:blob});return}catch(e){throw Error(e?.code==='declined'?'The download was cancelled.':e?.code==='rejected_extension'?'This file type cannot be downloaded here.':(e?.message||e?.code||''))}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const stamp=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let busy=false;
 async function doExport(x){
   if(busy)return;busy=true;
   try{
-    if(x.startsWith('file:')){const f=files()[+x.slice(5)];save(new Blob([b2u(f.b)],{type:f.csv?'text/csv':'application/octet-stream'}),f.name);toast(f.name+' downloaded.')}
+    if(x.startsWith('file:')){const f=files()[+x.slice(5)];await save(new Blob([b2u(f.b)],{type:f.csv?'text/csv':'application/octet-stream'}),f.name);toast(f.name+' downloaded.')}
     else if(x==='share'){
       const data={id:'shared-'+Date.now(),files:files().map(({name,mod,csv,b})=>({name,mod,csv,b})),cut:CUT},a='<script id="data">',i=PAGE.indexOf(a)+a.length,j=PAGE.indexOf('<'+'/script>',i);
-      save(new Blob([PAGE.slice(0,i)+'const EMBEDDED='+JSON.stringify(data).replace(/</g,'\\u003c')+';'+PAGE.slice(j)],{type:'text/html'}),`Area_1_Performance_Dashboard_${stamp()}.html`);toast('Dashboard saved. Send this .html file to other users; they can open it and download the Excel file from it.')}
+      await save(new Blob([PAGE.slice(0,i)+'const EMBEDDED='+JSON.stringify(data).replace(/</g,'\\u003c')+';'+PAGE.slice(j)],{type:'text/html'}),`Area_1_Performance_Dashboard_${stamp()}.html`);toast('Dashboard saved. Send this .html file to other users; they can open it and download the Excel file from it.')}
     else{toast('Preparing the PowerPoint file…');await new Promise(r=>setTimeout(r,60));const n=await makePptx(x.slice(4));toast(`PowerPoint saved, ${n} slides.`)}
   }catch(e){toast('The download failed. '+e.message,1)}finally{busy=false}
 }
@@ -544,7 +583,7 @@ function readPage(k,view){                                 // page -> plain desc
 }
 function picture(opt,w,h){const el=document.createElement('div'),c=echarts.init(el,null,{width:w,height:h,devicePixelRatio:1});c.setOption({...opt,animation:false});const u=c.getDataURL({type:'png',pixelRatio:3,backgroundColor:'#fff'});c.dispose();return u}
 async function makePptx(scope){
-  const keep={...S},view0=S.view,sheet0=S.sheet,P=new PptxGenJS();P.layout='LAYOUT_WIDE';P.title='Area 1 performance dashboard';P.theme={headFontFace:PF,bodyFontFace:PF};let n=0;
+  const keep={...S},view0=S.view,sheet0=S.sheet,P=new PptxGenJS();P.layout='LAYOUT_WIDE';P.title=$('#ttl').textContent;P.theme={headFontFace:PF,bodyFontFace:PF};let n=0;
   const tx=(s,t,x,y,w,h,o={})=>s.addText(t,{x,y,w,h,fontFace:PF,fontSize:11,color:hex(INK),margin:0,valign:'top',...o});
   const cutTxt=k=>k==='flm'?'snapshot '+yearOf(k):k==='km'?(CUT.km>=3?TW[Math.floor(CUT.km/3)-1]+' '+yearOf('km'):'none'):(CUT[k]?MON[CUT[k]-1]+' '+yearOf(k):'none');
   const slide=(k,title,key)=>{const s=P.addSlide();n++;s.addShape('rect',{x:0,y:0,w:W,h:.08,fill:{color:'118DFF'}});tx(s,SHEETS[k]+': '+title,MX,.28,CW,.45,{fontSize:22,bold:true,valign:'middle'});
@@ -564,7 +603,7 @@ async function makePptx(scope){
   const isGrid=c=>!c.table||(c.table.rows.length<=8&&!(c.wide&&c.table.rows.length>3)&&c.table.h.length<=6);
   try{
     const ks=scope==='all'?Object.keys(SHEETS).filter(k=>D[k]):[sheet0];
-    if(scope!=='page'){const s=P.addSlide();n++;s.background={color:'12239E'};tx(s,'Area 1 performance dashboard',.8,2.4,11.7,.8,{fontSize:40,bold:true,color:'FFFFFF'});tx(s,ks.map(k=>SHEETS[k]).join(' · '),.8,3.3,11.7,.4,{fontSize:18,color:'FFFFFF'});
+    if(scope!=='page'){const s=P.addSlide();n++;s.background={color:'12239E'};tx(s,$('#ttl').textContent,.8,2.4,11.7,.8,{fontSize:40,bold:true,color:'FFFFFF'});tx(s,ks.map(k=>SHEETS[k]).join(' · '),.8,3.3,11.7,.4,{fontSize:18,color:'FFFFFF'});
       tx(s,ks.map(k=>`${SHEETS[k]}: actuals through ${cutTxt(k)}`).join('\n')+(keep.region!=='All'?`\nRegion filter: ${keep.region}`:''),.8,4.3,11.7,1.4,{fontSize:13,color:'D6DCFF'});tx(s,`Data: ${[...new Set(ks.map(k=>SRC[k]))].join(', ')} · Exported ${stamp()}`,.8,6.6,11.7,.3,{fontSize:11,color:'D6DCFF'})}
     for(const k of ks){
       S.sheet=k;S.region=k!=='km'&&D[k].regs.includes(keep.region)?keep.region:'All';
@@ -589,11 +628,12 @@ async function makePptx(scope){
       }
     }
     const name=scope==='all'?'Full_Report':SHEETS[sheet0].replace(/[^\w]+/g,'_')+(scope==='page'?'_'+views(sheet0).find(v=>v&&v[0]===view0)[1].replace(/[^\w]+/g,'_'):'');
-    save(await P.write({outputType:'blob'}),`Area_1_${name}_${stamp()}.pptx`);return n;
+    await save(await P.write({outputType:'blob'}),`Area_1_${name}_${stamp()}.pptx`);return n;
   }finally{Object.assign(S,keep);render()}
 }
 
 embedded();for(const o of store.get())try{ingest(o)}catch{}
 render();
+if(window.claude?.use)hostInit();
 
 </script></body></html>
