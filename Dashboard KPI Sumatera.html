@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex,nofollow">
+<title>Dashboard KPI Area 1</title>
+
+<!--
+  ============================================================================
+  PETA ISI FILE
+  ============================================================================
+  1. CSS      : tampilan. Dibagi 5 bagian: warna, halaman & header, mode Kartu,
+                mode "Show All", dan layar kecil (HP).
+  2. HTML     : kerangka halaman. Isi kartu/grafik dibuat oleh JavaScript.
+  3. JavaScript, dibagi 7 bagian:
+       1) Konfigurasi        : kelompok KPI, nama singkat, template kosong
+       2) Fungsi bantu       : format angka, pengaman teks, SVG
+       3) Membaca file Excel : .xlsx adalah file ZIP berisi XML; dibaca langsung di browser
+       4) Menyusun data KPI  : baris Excel -> objek KPI (target, realisasi, status)
+       5) Mode Kartu         : satu kartu + satu grafik per indikator
+       6) Mode Show All      : 6 panel, semua indikator dalam satu layar
+       7) Interaksi          : tombol, drag & drop, dan program utama
+  ============================================================================
+-->
+
+<style>
+/* ===================================================================
+   1. WARNA
+   =================================================================== */
+:root {
+  color-scheme: dark;
+  --bg:    #191919;   /* latar halaman */
+  --card:  #202020;   /* latar kartu dan panel */
+  --line:  #2f2f2f;   /* garis tipis pemisah */
+  --fg:    #e3e3e2;   /* teks utama */
+  --mut:   #9b9b9b;   /* teks sekunder (abu-abu) */
+  --ok:    #4dab81;   /* hijau: target tercapai */
+  --nok:   #e5695f;   /* merah: target tidak tercapai */
+  --idle:  #373737;   /* abu-abu gelap: belum ada data / jalur kosong */
+  --error: #ffa198;   /* teks pesan error */
+}
+
+/* ===================================================================
+   2. HALAMAN DAN HEADER
+   =================================================================== */
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 14px;
+}
+
+/* Pembungkus seluruh isi halaman */
+.page {
+  max-width: 1440px;
+  margin: auto;
+  padding-block: 24px;
+  padding-left:  max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;            /* di layar sempit, bagian header turun ke baris baru */
+  gap: 12px;
+  justify-content: space-between;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+h1 { font-size: 28px; margin: 0 0 2px; }
+.muted { color: var(--mut); font-size: 12px; }
+
+/* Keterangan warna (hijau / merah / target) */
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+.legend i.swatch-target { width: 18px; border-radius: 3px; background: var(--fg); vertical-align: middle; }
+
+/* Tombol (juga dipakai oleh label "Pilih file Excel") */
+.btn {
+  display: inline-block;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 14px;
+  cursor: pointer;
+  font: inherit;
+}
+.btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); font-weight: 600; }  /* tombol Show All sedang aktif */
+
+/* Input file disembunyikan; yang terlihat adalah <label> di sebelahnya yang berbentuk tombol */
+#file-input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#file-input:focus + label { outline: 2px solid var(--ok); }   /* penanda saat dipilih dengan keyboard */
+
+#error { color: var(--error); }
+[hidden] { display: none !important; }
+
+/* Bagian grafik (SVG) yang dipakai kedua mode. Kelas-kelas ini dipakai di JavaScript. */
+svg text    { fill: var(--mut); font-size: 11px; }
+.val        { fill: var(--fg); font-weight: 700; }                    /* angka realisasi */
+.target-pill      { fill: var(--fg); }                                /* kotak putih berisi angka target */
+.target-pill-text { fill: var(--bg); font-size: 10px; font-weight: 700; }   /* angka target di dalam kotak putih */
+.target-of  { font-size: 9px; }                                       /* tulisan kecil "/ 100%" di dalam cincin */
+.on-fill    { fill: #111; font-weight: 700; }                         /* tulisan gelap di atas lingkaran berwarna */
+
+/* ===================================================================
+   3. MODE KARTU (tampilan awal)
+   Setiap indikator = satu kartu. Kartu dikelompokkan per kategori.
+   =================================================================== */
+.group-title { font-size: 16px; margin: 24px 0 10px; }
+
+/* Grid otomatis: sebanyak mungkin kartu selebar minimal 250px per baris */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.card-name  { font-size: 13px; color: var(--mut); line-height: 1.3; min-height: 17px; }
+.card-head  { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-value { font-size: 24px; font-weight: 700; white-space: nowrap; }
+.card-value.is-empty { color: var(--mut); }
+.card svg   { width: 100%; height: auto; margin-top: auto; }   /* grafik menempel di dasar kartu */
+.card .on-fill { font-size: 12px; }
+
+/* Lencana kecil, mis. "Menunggu" */
+.pill {
+  font-size: 11.5px;
+  border-radius: 4px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  background: var(--idle);
+  color: var(--mut);
+}
+
+/* ===================================================================
+   4. MODE SHOW ALL
+   =================================================================== */
+#all-view { display: none; }
+
+.mode-all .page {
+  box-sizing: border-box;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;                 /* tinggi layar yang sebenarnya di HP */
+  display: flex;
+  flex-direction: column;
+  padding-block: 8px;
+}
+.mode-all header { padding-bottom: 6px; align-items: center; }
+.mode-all h1 { font-size: 19px; margin: 0; }
+.mode-all #privacy-note,
+.mode-all #error { display: none; }
+.mode-all #error:not(:empty) { display: block; }   /* pesan error tetap tampil */
+.mode-all #footer-note { margin: 5px 0 0; }
+
+.mode-all #all-view {
+  flex: 1;                         /* mengisi sisa tinggi layar */
+  min-height: 0;
+  display: grid;
+  /* baris pertama (Finance, 2 baris indikator) dibuat lebih tinggi daripada dua baris lainnya */
+  grid-template-rows: minmax(250px, 1.7fr) repeat(2, minmax(140px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  overflow: auto;
+}
+
+/* Satu baris berisi 2 panel. Lebar kolomnya diatur oleh JavaScript (sebanding jumlah indikator). */
+.panel-row { display: grid; gap: 8px; min-height: 0; min-width: 0; }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.panel h3 { font-size: 13px; margin: 0 0 5px; }
+
+/* Isi panel: petak-petak kecil, satu per indikator. Jumlah kolom ditentukan lewat variabel --cols. */
+.tiles {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 6px;
+}
+.tile {
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 4px 6px 2px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.tile-name {
+  flex: none;
+  font-size: 11px;
+  line-height: 13px;
+  max-height: 26px;
+  color: var(--mut);
+  overflow: hidden;
+  display: -webkit-box;            /* potong nama panjang menjadi maksimal 2 baris */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.tile-value {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 4px;
+  white-space: nowrap;
+  margin: 0 0 2px;
+}
+.tile-value b    { font-size: clamp(14px, 2.6vh, 24px); line-height: 1.2; }   /* angka besar ikut tinggi layar */
+.tile-value span { font-size: 10px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; }
+
+/* Area grafik: SVG-nya diukur dari ukuran area ini, lalu digambar penuh */
+.tile-chart { flex: 1; min-height: 0; position: relative; }
+.tile-chart svg { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+.tile-chart svg text { font-size: 9px; }
+.tile-chart svg .val { font-size: 9.5px; }
+.tile-chart svg .target-pill-text { font-size: 8.5px; }
+.tile-chart svg .target-mark-text { fill: var(--fg); font-size: 9px; opacity: .75; }
+
+/* ===================================================================
+   5. LAYAR KECIL (HP)
+   =================================================================== */
+@media (max-width: 900px) {
+  .mode-all .page { height: auto; }
+  .mode-all #all-view { grid-template-rows: none; }
+  .panel-row { grid-template-columns: 1fr !important; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 200px; }
+}
+</style>
+</head>
+
+<body>
+<div class="page">
+
+  <header>
+    <div>
+      <h1>KPI Area 1 Sumatera</h1>
+      <div class="muted" id="file-name" role="status"></div>
+    </div>
+
+    <div class="legend">
+      <span><i style="background:var(--ok)"></i>Tercapai</span>
+      <span><i style="background:var(--nok)"></i>Tidak tercapai</span>
+      <span><i class="swatch-target"></i>Target</span>
+    </div>
+
+    <div>
+      <button class="btn" id="show-all" type="button" aria-pressed="false">Show All</button>
+      <input type="file" id="file-input" accept=".xlsx">
+      <label for="file-input" class="btn" id="pick-label"></label>
+      <button class="btn" id="reset" hidden>Hapus data</button>
+    </div>
+  </header>
+
+  <p class="muted" id="privacy-note">File hanya dibaca di browser ini, tidak diunggah dan tidak disimpan.</p>
+  <p id="error" role="alert"></p>
+
+  <main id="cards"></main>          <!-- diisi JavaScript: mode Kartu -->
+  <div id="all-view"></div>         <!-- diisi JavaScript: mode Show All -->
+
+  <p class="muted" id="footer-note">PT Dayamitra Telekomunikasi Tbk.</p>
+</div>
+
+<script>
+/* ===================================================================
+   1) KONFIGURASI
+   =================================================================== */
+
+const QUARTERS      = ['TW I', 'TW II', 'TW III', 'TW IV'];   // tulisan di sumbu grafik
+const QUARTER_CODES = ['I', 'II', 'III', 'IV'];               // isi kolom "Quarter" di Excel
+
+/* Kelompok indikator. Urutan di sini = urutan tampil di dashboard.
+   "pattern": kata kunci pada nama indikator untuk menentukan kelompoknya. */
+const GROUPS = [
+  { key: 'finance',    label: 'Finance',                 pattern: /Revenue|EBITDA|Net Income|Capex|OPEX|Cash In|PYMHD/i },
+  { key: 'sales',      label: 'Sales',                   pattern: /Net Promot|Tenancy|Sales/i },
+  { key: 'project',    label: 'Project',                 pattern: /Success Rate|BAUK|BAST|Aging/i },
+  { key: 'operation',  label: 'Operation & Maintenance', pattern: /TTR|Preventive|Penalty/i },
+  { key: 'asset',      label: 'Asset',                   pattern: /PKS|IMB/i },
+  { key: 'compliance', label: 'Compliance',              pattern: /ISO|Inn?ovasi|FWA|Risk/i },
+];
+const OTHER_GROUP = { key: 'other', label: 'Lainnya' };   // indikator baru yang tidak cocok dengan kata kunci mana pun
+
+/* Nama singkat supaya muat di kartu. Indikator yang tidak ada di daftar ini memakai nama aslinya. */
+const SHORT_NAMES = {
+  'Cash In Area 1 Tahun 2026':                      'Cash In Area 1',
+  'PYMHD Area 1 Tahun ≤ 2026':                      'PYMHD ≤ 2026',
+  'Net Promotor Score (NPS)':                       'Net Promoter Score (NPS)',
+  'Sales Carry Over 2024 & Net Add 2025':           'Sales Carry Over & Net Add',
+  'Success Rate Development (RFI)':                 'Success Rate RFI',
+  'Achievement Preventive Maintenance':             'Preventive Maintenance',
+  'Penyelesaian Dokumen PKS Sewa Lahan':            'Dokumen PKS Sewa Lahan',
+  'Penyelesaian Dokumen Penyelesaian IMB':          'Dokumen IMB',
+  'Quality Management Surveillance ISO 45001:2018': 'Surveillance ISO 45001:2018',
+  'Quality Management Resertifikasi ISO 14001:2015':'Resertifikasi ISO 14001:2015',
+  'Quality Management Resertifikasi ISO 9001:2015': 'Resertifikasi ISO 9001:2015',
+  'Dokumen Innovasi (Idea Box - Telkom Group)':     'Dokumen Inovasi (Idea Box)',
+  'Pengelolaan Risk Management':                    'Risk Management',
+};
+
+/* Indikator yang satuannya dipaksa menjadi "Sites", apa pun isi kolom Satuan di Excel */
+const SITES_PATTERN = /Perpanjangan PKS|Sales Carry Over/i;
+
+/* Indikator yang "makin kecil makin baik" (target tercapai bila realisasi <= target) */
+const LOWER_IS_BETTER_PATTERN = /Capex to|Penalty|Aging/i;
+
+/* Template tampilan kosong (sebelum file Excel dipilih): [nama indikator, jenis grafik, makin kecil makin baik?]
+   Hanya nama dan jenis grafik, tanpa angka apa pun.
+   Jenis grafik:
+     bars      = batang realisasi + label target
+     rings     = cincin persentase (untuk target 100%)
+     milestone = titik centang per triwulan (untuk dokumen yang hanya dinilai sekali)
+     progress  = satu bar full year (untuk NPS)                                              */
+const TEMPLATE = [
+  ['Revenue Mitratel',                               'bars',      false],
+  ['EBITDA Mitratel',                                'bars',      false],
+  ['Net Income Mitratel',                            'bars',      false],
+  ['Capex to Revenue',                               'bars',      true ],
+  ['CAPEX Efficiency',                               'bars',      false],
+  ['OPEX Efficiency',                                'bars',      false],
+  ['Cash In Area 1 Tahun 2026',                      'bars',      false],
+  ['PYMHD Area 1 Tahun ≤ 2026',                      'rings',     false],
+  ['Net Promotor Score (NPS)',                       'progress',  false],
+  ['Tenancy Ratio',                                  'bars',      false],
+  ['Sales Carry Over 2024 & Net Add 2025',           'bars',      false],
+  ['Success Rate Development (RFI)',                 'bars',      false],
+  ['Penyelesaian BAUK',                              'rings',     false],
+  ['Penyelesaian BAST (CME)',                        'rings',     false],
+  ['TTR Meet SLA',                                   'bars',      false],
+  ['Achievement Preventive Maintenance',             'bars',      false],
+  ['Penalty to Revenue Ratio',                       'bars',      true ],
+  ['Penyelesaian Dokumen PKS Sewa Lahan',            'rings',     false],
+  ['Penyelesaian Dokumen Penyelesaian IMB',          'bars',      false],
+  ['Perpanjangan PKS Lahan',                         'bars',      false],
+  ['Aging Time RFI Macro',                           'bars',      true ],
+  ['Aging Time RFI Colo',                            'bars',      true ],
+  ['Quality Management Surveillance ISO 45001:2018', 'milestone', false],
+  ['Quality Management Resertifikasi ISO 14001:2015','milestone', false],
+  ['Quality Management Resertifikasi ISO 9001:2015', 'milestone', false],
+  ['Dokumen Innovasi (Idea Box - Telkom Group)',     'bars',      false],
+  ['Implementasi FWA & OKR',                         'rings',     false],
+  ['Pengelolaan Risk Management',                    'rings',     false],
+];
+
+
+/* ===================================================================
+   2) FUNGSI BANTU
+   =================================================================== */
+
+/* Mengubah karakter berbahaya (< > & " ') menjadi kode HTML, supaya teks dari Excel
+   tidak pernah dijalankan sebagai kode. Wajib dipakai untuk setiap teks yang berasal dari file. */
+const escapeHtml = text =>
+  String(text).replace(/[&<>"']/g, ch => '&#' + ch.charCodeAt(0) + ';');
+
+/* Menulis angka sesuai satuannya, dengan format Indonesia (titik ribuan, koma desimal).
+     Rupiah (juta)  -> 7,01 T  (triliun)  atau  545 M  (miliar)
+     %              -> 19,6%
+     Hk             -> 57 hk
+     Sites          -> 1.376 Sites
+   compact = true menghilangkan tulisan "Sites" (dipakai di label kecil di dalam grafik). */
+function formatValue(value, unit, compact = false) {
+  const num = (x, decimals) => x.toLocaleString('id-ID', { maximumFractionDigits: decimals });
+  if (unit.startsWith('Rp')) {
+    return value >= 1e6 ? num(value / 1e6, 2) + ' T' : num(value / 1e3, 0) + ' M';
+  }
+  const suffix = { '%': '%', 'Hk': ' hk', 'Sites': compact ? '' : ' Sites' }[unit] ?? '';
+  return num(value, 2) + suffix;
+}
+
+/* Satu kuartal dianggap "sudah dinilai" bila statusnya ok atau nok. */
+const isDone = quarter => quarter.status === 'ok' || quarter.status === 'nok';
+
+/* Warna grafik: hijau bila status ok, merah bila nok (mengambil variabel CSS --ok / --nok). */
+const statusColor = quarter => `var(--${quarter.status})`;
+
+/* Nomor kuartal terakhir yang sudah dinilai (0-3), atau -1 bila belum ada. */
+const lastDoneIndex = kpi => kpi.quarters.map(isDone).lastIndexOf(true);
+
+const displayName = kpi => (SHORT_NAMES[kpi.name] || kpi.name) + (kpi.lowerIsBetter ? ' ↓' : '');
+
+/* Menentukan kelompok sebuah indikator dari namanya */
+function groupOf(name) {
+  // "Penalty to Revenue Ratio" mengandung kata "Revenue" (kata kunci Finance),
+  // padahal masuk Operation & Maintenance. Maka dicek lebih dulu.
+  if (/Penalty/i.test(name)) return GROUPS.find(g => g.key === 'operation');
+  return GROUPS.find(g => g.pattern.test(name)) || OTHER_GROUP;
+}
+
+/* Menentukan jenis grafik dari bentuk datanya (aturan yang sama dengan TEMPLATE di atas) */
+function chartTypeOf(kpi) {
+  if (/Promot/.test(kpi.name)) return 'progress';
+  const quartersWithTarget = kpi.quarters.filter(q => q.target != null).length;
+  if (kpi.unit === 'Dokumen' && quartersWithTarget === 1) return 'milestone';
+  if (kpi.unit === '%' && kpi.quarters.every(q => q.target === 100)) return 'rings';
+  return 'bars';
+}
+
+/* Membuat satu elemen <text> di SVG, rata tengah */
+const svgText = (x, y, content, cssClass = '') =>
+  `<text class="${cssClass}" x="${x}" y="${y}" text-anchor="middle">${content}</text>`;
+
+/* Teks tooltip (muncul saat kursor diam di atas grafik) */
+const tooltip = (kpi, quarter, i) =>
+  `<title>${QUARTERS[i]} · ${isDone(quarter) ? 'realisasi ' + formatValue(quarter.actual, kpi.unit) + ' · ' : ''}` +
+  `${quarter.target != null ? 'target ' + formatValue(quarter.target, kpi.unit) : 'tidak dinilai'}</title>`;
+
+
+/* ===================================================================
+   3) MEMBACA FILE EXCEL (.xlsx) TANPA LIBRARY
+   Semua dibaca di memori browser. Tidak ada yang dikirim ke server.
+   =================================================================== */
+
+/* Membuka ZIP. Mengembalikan fungsi readXml(namaFile) untuk mengambil satu file XML di dalamnya. */
+async function openZip(arrayBuffer) {
+  const view  = new DataView(arrayBuffer);
+  const bytes = new Uint8Array(arrayBuffer);
+  const decoder = new TextDecoder();
+
+  // Daftar isi ZIP ada di bagian belakang file. Cari penandanya (0x06054b50) dari belakang.
+  let eocd = arrayBuffer.byteLength - 22;
+  while (eocd >= 0 && view.getUint32(eocd, true) !== 0x06054b50) eocd--;
+  if (eocd < 0) throw new Error('File ini bukan .xlsx yang valid.');
+
+  const entryCount = view.getUint16(eocd + 10, true);
+  let pos = view.getUint32(eocd + 16, true);          // awal daftar isi (central directory)
+
+  // Catat letak data setiap file di dalam ZIP
+  const entries = {};
+  for (let i = 0; i < entryCount; i++) {
+    const method        = view.getUint16(pos + 10, true);   // 0 = disimpan apa adanya, 8 = di-deflate
+    const compressedLen = view.getUint32(pos + 20, true);
+    const nameLen       = view.getUint16(pos + 28, true);
+    const extraLen      = view.getUint16(pos + 30, true);
+    const commentLen    = view.getUint16(pos + 32, true);
+    const headerOffset  = view.getUint32(pos + 42, true);
+    const name = decoder.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+
+    // Data file dimulai setelah "local header" (30 byte + nama + extra)
+    const dataStart = headerOffset + 30
+                    + view.getUint16(headerOffset + 26, true)
+                    + view.getUint16(headerOffset + 28, true);
+    entries[name] = { method, data: bytes.subarray(dataStart, dataStart + compressedLen) };
+    pos += 46 + nameLen + extraLen + commentLen;           // lompat ke entri berikutnya
+  }
+
+  // Mengambil, mengekstrak (bila terkompresi), lalu mengurai satu file XML
+  return async function readXml(name) {
+    const entry = entries[name];
+    if (!entry) return null;
+    const raw = new Blob([entry.data]);
+    const blob = entry.method === 0
+      ? raw
+      : raw.stream().pipeThrough(new DecompressionStream('deflate-raw'));   // dekompresi bawaan browser
+    const text = await new Response(blob).text();
+    return new DOMParser().parseFromString(text, 'application/xml');
+  };
+}
+
+const xmlTags = (node, tagName) => [...node.getElementsByTagName(tagName)];
+
+/* Membaca seluruh sheet. Hasilnya: daftar sheet; tiap sheet = daftar baris;
+   tiap baris = objek { kolom: nilai }, contoh { A: 'Revenue', B: 'Juta', D: 2268825 } */
+async function readWorkbook(arrayBuffer) {
+  const readXml = await openZip(arrayBuffer);
+
+  // Teks di Excel disimpan sekali di sharedStrings; sel hanya menyimpan nomor urutnya
+  const sharedXml = await readXml('xl/sharedStrings.xml');
+  const sharedStrings = sharedXml
+    ? xmlTags(sharedXml, 'si').map(si =>
+        xmlTags(si, 't')
+          .filter(t => t.parentNode.nodeName !== 'rPh')       // abaikan teks bantu (furigana)
+          .map(t => t.textContent).join(''))
+    : [];
+
+  const sheets = [];
+  for (let n = 1; ; n++) {
+    const sheetXml = await readXml(`xl/worksheets/sheet${n}.xml`);
+    if (!sheetXml) break;                                      // tidak ada sheet berikutnya
+
+    sheets.push(xmlTags(sheetXml, 'row').map(rowEl => {
+      const row = {};
+      for (const cell of xmlTags(rowEl, 'c')) {
+        const column = cell.getAttribute('r').replace(/\d/g, '');   // "D12" -> "D"
+        const type   = cell.getAttribute('t');                       // jenis isi sel
+        const raw    = xmlTags(cell, 'v')[0]?.textContent;
+
+        if (type === 'inlineStr')          row[column] = xmlTags(cell, 't').map(t => t.textContent).join('');
+        else if (raw != null && type === 's')                    row[column] = sharedStrings[+raw];  // teks dari sharedStrings
+        else if (raw != null && (type === 'str' || type === 'e')) row[column] = raw;                  // teks hasil rumus / error
+        else if (raw != null)                                    row[column] = +raw;                 // angka
+      }
+      return row;
+    }));
+  }
+  return sheets;
+}
+
+
+/* ===================================================================
+   4) MENYUSUN DATA KPI
+
+     { name, unit, group, lowerIsBetter, chartType,
+       quarters: [ { target, actual, status }, ...4 kuartal ] }
+
+   status:  'ok'  = tercapai         'nok' = tidak tercapai
+            'tbd' = belum ada realisasi (target ada)
+            'na'  = tidak dinilai pada kuartal itu (tidak ada target)
+   =================================================================== */
+
+/* Kuartal kosong: dipakai sebagai nilai awal dan untuk tampilan template */
+const emptyQuarters = () => [0, 1, 2, 3].map(() => ({ target: null, actual: null, status: 'na' }));
+
+function parseKpiTable(sheets) {
+  const requiredHeaders = ['Indikator', 'Satuan', 'Quarter', 'Target', 'Realisasi'];
+
+  for (const rows of sheets) {
+    // Cari baris judul kolom (yang memuat kelima judul di atas)
+    const headerIndex = rows.findIndex(row =>
+      requiredHeaders.every(h => Object.values(row).some(v => String(v).trim() === h)));
+    if (headerIndex < 0) continue;                       // sheet ini bukan tabel KPI, coba sheet berikutnya
+
+    // Petakan nama judul -> huruf kolom, mis. { Indikator: 'C', Target: 'H', ... }
+    const col = {};
+    for (const [letter, title] of Object.entries(rows[headerIndex])) col[String(title).trim()] = letter;
+
+    const kpis = new Map();                              // nama indikator -> objek KPI (urutan masuk terjaga)
+    const toNumber = v => (typeof v === 'number' && isFinite(v) ? v : null);
+
+    for (const row of rows.slice(headerIndex + 1)) {
+      const name = String(row[col.Indikator] ?? '').trim();
+      const quarterIndex = QUARTER_CODES.indexOf(String(row[col.Quarter] ?? '').trim());
+      if (!name || quarterIndex < 0) continue;           // lewati baris kosong / bukan data kuartal
+
+      // Buat objek KPI pada kemunculan pertama nama indikator tersebut
+      if (!kpis.has(name)) {
+        const unit = SITES_PATTERN.test(name) ? 'Sites' : String(row[col.Satuan] ?? '').trim();
+        kpis.set(name, {
+          name,
+          unit,
+          group: groupOf(name),
+          lowerIsBetter: LOWER_IS_BETTER_PATTERN.test(name),
+          chartType: null,                               // diisi setelah semua kuartal terbaca
+          quarters: emptyQuarters(),
+        });
+      }
+      const kpi = kpis.get(name);
+
+      const target = toNumber(row[col.Target]);
+      const actual = toNumber(row[col.Realisasi]);
+      const check  = String(row[col.Cek] ?? '').trim().toUpperCase();   // kolom "Cek" di Excel: OK / NOK / TBD
+
+      // Menentukan status kuartal ini
+      let status;
+      if (target == null)                  status = 'na';     // tidak ada target
+      else if (check === 'TBD' || actual == null) status = 'tbd';    // belum final
+      else if (check === 'OK')             status = 'ok';     // mengikuti kolom Cek di Excel
+      else if (check === 'NOK')            status = 'nok';
+      else {                                                   // kolom Cek kosong: hitung sendiri
+        const achieved = kpi.lowerIsBetter ? actual <= target : actual >= target;
+        status = achieved ? 'ok' : 'nok';
+      }
+      kpi.quarters[quarterIndex] = { target, actual, status };
+    }
+
+    if (kpis.size) {
+      const list = [...kpis.values()];
+      list.forEach(kpi => { kpi.chartType = chartTypeOf(kpi); });
+      return list;
+    }
+  }
+  throw new Error('Tabel KPI tidak ditemukan. Gunakan format KPI A1 dengan kolom Indikator, Satuan, Quarter, Target, Realisasi, dan Cek.');
+}
+
+/* Daftar KPI kosong dari TEMPLATE, dipakai selagi belum ada file Excel */
+const templateKpis = () => TEMPLATE.map(([name, chartType, lowerIsBetter]) => ({
+  name, unit: '', group: groupOf(name), lowerIsBetter, chartType, quarters: emptyQuarters(),
+}));
+
+
+/* ===================================================================
+   5) MODE KARTU
+   Grafik digambar pada kanvas tetap 280 x 108 (viewBox), lalu SVG-nya
+   membesar/mengecil mengikuti lebar kartu.
+   Empat kolom triwulan berjarak 70 satuan: pusatnya di x = 35, 105, 175, 245.
+   =================================================================== */
+
+const columnX = i => 35 + i * 70;
+
+/* Grafik batang: batang = realisasi, kotak putih = target. Tinggi diskalakan terhadap nilai terbesar. */
+function drawBars(kpi) {
+  const max = Math.max(...kpi.quarters.flatMap(q => [q.target || 0, isDone(q) ? q.actual : 0])) || 1;
+  const yOf = value => 88 - value / max * 68;            // nilai -> posisi vertikal (88 = dasar grafik)
+
+  return kpi.quarters.map((q, i) => {
+    const x = columnX(i);
+    let parts = '';
+    if (isDone(q)) {                                      // batang realisasi
+      parts += `<rect x="${x - 22}" y="${Math.min(yOf(q.actual), 86)}" width="44" height="${Math.max(88 - yOf(q.actual), 2)}" rx="3" style="fill:${statusColor(q)}"/>`;
+    }
+    if (q.target != null) {                               // kotak putih berisi angka target
+      parts += `<rect class="target-pill" x="${x - 29}" y="${yOf(q.target) - 7}" width="58" height="14" rx="4"/>`
+             + svgText(x, yOf(q.target) + 3.5, formatValue(q.target, kpi.unit), 'target-pill-text');
+    }
+    if (isDone(q)) {                                      // angka realisasi di atas batang (atau di atas kotak target)
+      const labelY = Math.min(yOf(q.actual), q.target != null ? yOf(q.target) - 7 : 99) - 4;
+      parts += svgText(x, labelY, formatValue(q.actual, kpi.unit), 'val');
+    }
+    // <rect transparent> memperluas area hover supaya tooltip mudah muncul
+    return `<g>${tooltip(kpi, q, i)}<rect x="${x - 35}" width="70" height="105" fill="transparent"/>${parts}</g>`;
+  }).join('');
+}
+
+/* Cincin persentase: panjang busur hijau/merah = realisasi / target (maksimal satu lingkaran penuh) */
+function drawRings(kpi) {
+  const radius = 24, circumference = 2 * Math.PI * radius;
+  return kpi.quarters.map((q, i) => {
+    const x = columnX(i);
+    const track = `<circle cx="${x}" cy="52" r="${radius}" fill="none" style="stroke:var(--idle);stroke-width:7"/>`;
+    const arc = isDone(q)
+      ? `<circle cx="${x}" cy="52" r="${radius}" fill="none" transform="rotate(-90 ${x} 52)" ` +   // rotate: busur mulai dari atas
+        `stroke-dasharray="${Math.min(q.actual / q.target, 1) * circumference} ${circumference}" ` +
+        `style="stroke:${statusColor(q)};stroke-width:7"/>`
+      : '';
+    const hasLabel = isDone(q) || q.target != null;
+    const actualText = svgText(x, hasLabel ? 52 : 56, isDone(q) ? Math.round(q.actual) + '%' : '–', 'val');
+    const targetText = q.target != null ? svgText(x, 63, '/ ' + Math.round(q.target) + '%', 'target-of') : '';
+    return `<g>${tooltip(kpi, q, i)}${track}${arc}${actualText}${targetText}</g>`;
+  }).join('');
+}
+
+/* Titik centang: untuk dokumen yang hanya dinilai sekali (ISO). Isi lingkaran: realisasi/target, mis. 1/1 */
+function drawMilestones(kpi) {
+  const line = `<line x1="35" x2="245" y1="52" y2="52" style="stroke:var(--line);stroke-width:2"/>`;
+  const dots = kpi.quarters.map((q, i) => {
+    const x = columnX(i);
+    const done = isDone(q);
+    const circle = `<circle cx="${x}" cy="52" r="15" style="fill:${done ? statusColor(q) : 'var(--card)'};stroke:${done ? statusColor(q) : 'var(--idle)'};stroke-width:2"/>`;
+    const label = done ? `<text class="on-fill" x="${x}" y="57" text-anchor="middle">${q.actual}/${q.target}</text>` : '';
+    return `<g>${tooltip(kpi, q, i)}${circle}${label}</g>`;
+  }).join('');
+  return line + dots;
+}
+
+/* Bar full year: khusus NPS (hanya dinilai di TW IV). Skala 0-100% dipetakan ke lebar 280. */
+function drawProgress(kpi) {
+  const q = kpi.quarters[3];
+  if (q.target == null) return '';
+  const px = percent => Math.max(0, Math.min(percent, 100)) * 2.8;
+  return `<text x="0" y="36">Full year</text>`
+       + `<rect x="0" y="48" width="280" height="14" rx="7" style="fill:var(--idle)"/>`
+       + (isDone(q) ? `<rect x="0" y="48" width="${px(q.actual)}" height="14" rx="7" style="fill:${statusColor(q)}"/>` : '')
+       + `<line x1="${px(q.target)}" x2="${px(q.target)}" y1="40" y2="70" style="stroke:var(--fg);stroke-width:2"/>`     // penanda target
+       + svgText(Math.min(px(q.target), 245), 86, 'Target ' + formatValue(q.target, kpi.unit), 'val')
+       + `<text x="0" y="86">0%</text>`;
+}
+
+/* Gambar kosong (outline putus-putus) sebelum ada data */
+function drawGhost(chartType) {
+  const dashed = 'fill:none;stroke:var(--idle);stroke-width:1.5;stroke-dasharray:4 4';
+  const cols = [0, 1, 2, 3];
+  if (chartType === 'progress') {
+    return `<text x="0" y="36">Full year</text><rect x="0" y="48" width="280" height="14" rx="7" style="fill:var(--idle)"/>`;
+  }
+  const shapes =
+      chartType === 'rings'     ? cols.map(i => `<circle cx="${columnX(i)}" cy="52" r="24" fill="none" style="stroke:var(--idle);stroke-width:7"/>` + svgText(columnX(i), 56, '–')).join('')
+    : chartType === 'milestone' ? `<line x1="35" x2="245" y1="52" y2="52" style="stroke:var(--line);stroke-width:2"/>`
+                                  + cols.map(i => `<circle cx="${columnX(i)}" cy="52" r="15" style="fill:var(--card);stroke:var(--idle);stroke-width:2"/>`).join('')
+    : cols.map(i => `<rect x="${columnX(i) - 17}" y="28" width="34" height="60" rx="3" style="${dashed}"/>`).join('');
+  return shapes + quarterLabels();
+}
+
+const quarterLabels = () => QUARTERS.map((label, i) => svgText(columnX(i), 104, label)).join('');
+
+const CARD_DRAWERS = { bars: drawBars, rings: drawRings, milestone: drawMilestones, progress: drawProgress };
+
+/* Satu kartu indikator */
+function renderCard(kpi) {
+  const last = lastDoneIndex(kpi);
+  let bigText, subText, pill = '';
+
+  if (last < 0) {
+    // Belum ada kuartal yang dinilai (mis. NPS sebelum TW IV): tampilkan target saja
+    const target = kpi.quarters[3].target;
+    bigText = target == null ? '–' : 'Target ' + formatValue(target, kpi.unit);
+    subText = 'Dinilai full year';
+    pill = '<span class="pill">Menunggu</span>';
+  } else {
+    const q = kpi.quarters[last];
+    if (kpi.chartType === 'milestone') {
+      bigText = 'Selesai';
+      subText = 'Dokumen dipenuhi di ' + QUARTERS[last];
+    } else {
+      bigText = formatValue(q.actual, kpi.unit);
+      subText = QUARTERS[last] + ' · target ' + formatValue(q.target, kpi.unit);
+    }
+  }
+
+  const chart = CARD_DRAWERS[kpi.chartType](kpi) + (kpi.chartType === 'progress' ? '' : quarterLabels());
+  return `<div class="card">
+    <div class="card-name">${escapeHtml(displayName(kpi))}</div>
+    <div class="card-head"><span class="card-value">${bigText}</span>${pill}</div>
+    <div class="muted">${subText}</div>
+    <svg viewBox="0 0 280 108" role="img" aria-label="Grafik ${escapeHtml(kpi.name)}">${chart}</svg>
+  </div>`;
+}
+
+/* Kartu kosong (sebelum ada file Excel) */
+function renderBlankCard(kpi) {
+  return `<div class="card">
+    <div class="card-name">${escapeHtml(displayName(kpi))}</div>
+    <div class="card-head"><span class="card-value is-empty">–</span><span class="pill">Belum ada data</span></div>
+    <div class="muted">Menunggu file Excel</div>
+    <svg viewBox="0 0 280 108" aria-hidden="true">${drawGhost(kpi.chartType)}</svg>
+  </div>`;
+}
+
+/* Seluruh mode Kartu: judul kelompok + grid kartu, kelompok demi kelompok */
+function renderCards(kpis, renderOne) {
+  const groups = [...GROUPS, OTHER_GROUP].filter(g => kpis.some(k => k.group === g));
+  cardsEl.innerHTML = groups.map(g =>
+    `<h2 class="group-title">${escapeHtml(g.label)}</h2>` +
+    `<div class="card-grid">${kpis.filter(k => k.group === g).map(renderOne).join('')}</div>`
+  ).join('');
+}
+
+
+/* ===================================================================
+   6) MODE SHOW ALL
+   =================================================================== */
+
+/* Teks angka besar (kiri atas petak) dan keterangan kecilnya */
+function tileHeadline(kpi) {
+  const last = lastDoneIndex(kpi);
+  if (last < 0) {
+    const target = kpi.quarters[3].target;
+    return target == null ? ['–', ''] : ['Target ' + formatValue(target, kpi.unit), 'full year'];
+  }
+  const q = kpi.quarters[last];
+  return kpi.chartType === 'milestone'
+    ? ['Selesai', QUARTERS[last]]
+    : [formatValue(q.actual, kpi.unit), QUARTERS[last] + ' · tgt ' + formatValue(q.target, kpi.unit)];
+}
+
+/* Bar full year (NPS) seukuran W x H */
+function drawTileProgress(kpi, W, H) {
+  const q = kpi.quarters[3];
+  const trackW = W - 8;
+  const px = percent => 4 + Math.max(0, Math.min(percent, 100)) / 100 * trackW;
+  const y = H / 2 - 5;
+  return `<rect x="4" y="${y}" width="${trackW}" height="10" rx="5" style="fill:var(--idle)"/>`
+       + (isDone(q) ? `<rect x="4" y="${y}" width="${px(q.actual) - 4}" height="10" rx="5" style="fill:${statusColor(q)}"/>` : '')
+       + (q.target != null
+            ? `<line x1="${px(q.target)}" x2="${px(q.target)}" y1="${y - 5}" y2="${y + 15}" style="stroke:var(--fg);stroke-width:2"/>`
+              + svgText(px(q.target), y + 27, 'Target ' + formatValue(q.target, kpi.unit), 'val')
+            : '');
+}
+
+/* Satu cincin */
+function drawTileRing(q, x, size) {
+  const radius = Math.max(8, Math.min(size.colW / 2 - 4, size.base / 2 - 4, 30));
+  const circumference = 2 * Math.PI * radius;
+  const cy = size.base / 2;
+  return `<circle cx="${x}" cy="${cy}" r="${radius}" fill="none" style="stroke:var(--idle);stroke-width:${radius / 4}"/>`
+       + (isDone(q)
+            ? `<circle cx="${x}" cy="${cy}" r="${radius}" fill="none" transform="rotate(-90 ${x} ${cy})" `
+              + `stroke-dasharray="${Math.min(q.actual / q.target, 1) * circumference} ${circumference}" `
+              + `style="stroke:${statusColor(q)};stroke-width:${radius / 4}"/>`
+            : '')
+       + svgText(x, cy + 3.5, isDone(q) ? Math.round(q.actual) + '%' : '–', 'val');
+}
+
+/* Satu titik centang */
+function drawTileMilestone(q, x, size) {
+  const radius = Math.max(7, Math.min(size.colW / 2 - 4, size.base / 2 - 4, 15));
+  const cy = size.base / 2;
+  const done = isDone(q);
+  return `<circle cx="${x}" cy="${cy}" r="${radius}" style="fill:${done ? statusColor(q) : 'var(--bg)'};stroke:${done ? statusColor(q) : 'var(--idle)'};stroke-width:2"/>`
+       + (done ? `<text class="on-fill" x="${x}" y="${cy + 3.5}" text-anchor="middle">${q.actual}/${q.target}</text>` : '');
+}
+
+/* Satu batang. "scale" berisi ukuran yang dihitung sekali untuk seluruh grafik. */
+function drawTileBar(kpi, q, x, size, scale) {
+  const { colW, base, H } = size;
+  const { yOf, top, floor, short } = scale;
+  const barW = Math.min(colW * 0.62, 48);
+  let out = '';
+
+  // Sebelum ada data: batang kosong putus-putus sebagai kerangka
+  if (!kpiData) {
+    out += `<rect x="${x - barW / 2}" y="${top}" width="${barW}" height="${base - top}" rx="3" style="fill:none;stroke:var(--idle);stroke-dasharray:4 4"/>`;
+  }
+  // Batang realisasi
+  if (isDone(q)) {
+    out += `<rect x="${x - barW / 2}" y="${Math.min(yOf(q.actual), floor - 2)}" width="${barW}" height="${Math.max(floor - yOf(q.actual), 2)}" rx="2" style="fill:${statusColor(q)}"/>`;
+  }
+  // Target
+  if (q.target != null && short) {
+    // Petak pendek: target berupa garis putih + angka kecil di dasar (tidak ada ruang untuk kotak)
+    out += `<line x1="${x - barW / 2 - 4}" x2="${x + barW / 2 + 4}" y1="${yOf(q.target)}" y2="${yOf(q.target)}" style="stroke:var(--fg);stroke-width:2"/>`
+         + svgText(x, base - 1, formatValue(q.target, kpi.unit, true), 'target-mark-text');
+  } else if (q.target != null) {
+    // Petak normal: kotak putih berisi angka target (lebar menyesuaikan panjang teks)
+    const label = formatValue(q.target, kpi.unit, true);
+    const pillW = Math.min(colW - 2, label.length * 5.6 + 7);
+    out += `<rect class="target-pill" x="${x - pillW / 2}" y="${yOf(q.target) - 6}" width="${pillW}" height="12" rx="3"/>`
+         + svgText(x, yOf(q.target) + 3.2, label, 'target-pill-text');
+  }
+  // Angka realisasi di atas batang
+  if (isDone(q)) {
+    const labelY = Math.max(9, Math.min(yOf(q.actual), q.target != null ? yOf(q.target) - (short ? 1 : 6) : H) - 2);
+    out += svgText(x, labelY, formatValue(q.actual, kpi.unit, true), 'val');
+  }
+  return out;
+}
+
+/* Menggambar grafik satu petak seukuran W x H piksel */
+function drawTileChart(kpi, W, H) {
+  if (kpi.chartType === 'progress') return drawTileProgress(kpi, W, H);
+
+  const colW = W / 4;
+  const size = { colW, base: H - 12, H };               // base = garis dasar (menyisakan 12px untuk label TW)
+  const centerX = i => colW * i + colW / 2;
+
+  // Ukuran skala batang dihitung sekali, dipakai semua kuartal
+  let scale = null;
+  if (kpi.chartType === 'bars') {
+    const short  = H < 62;                                // petak pendek -> tata letak lebih ringkas
+    const floor  = short ? size.base - 11 : size.base;    // dasar batang
+    const top    = Math.min(20, size.base * 0.45);        // batas atas area batang
+    const max    = Math.max(...kpi.quarters.flatMap(q => [q.target || 0, isDone(q) ? q.actual : 0])) || 1;
+    scale = { short, floor, top, yOf: v => floor - v / max * (floor - (short ? 13 : top)) };
+  }
+
+  let svg = kpi.chartType === 'milestone'
+    ? `<line x1="${centerX(0)}" x2="${centerX(3)}" y1="${size.base / 2}" y2="${size.base / 2}" style="stroke:var(--line);stroke-width:2"/>`
+    : '';
+
+  kpi.quarters.forEach((q, i) => {
+    const x = centerX(i);
+    const shape = kpi.chartType === 'rings'     ? drawTileRing(q, x, size)
+                : kpi.chartType === 'milestone' ? drawTileMilestone(q, x, size)
+                :                                 drawTileBar(kpi, q, x, size, scale);
+    svg += `<g>${tooltip(kpi, q, i)}${shape}</g>` + svgText(x, H - 2, QUARTERS[i]);
+  });
+  return svg;
+}
+
+/* Tata letak tiap panel di Show All:
+     columns = jumlah kolom petak (petak lain turun ke baris berikutnya)
+     weight  = lebar panel relatif terhadap panel di sebelahnya dalam satu baris
+   Panel besar (Finance 8 indikator, Compliance 6) disusun 2 baris petak dan dipasang berdampingan
+   di baris atas. Panel kecil dibuat 1 baris petak, berpasangan di dua baris bawah. */
+const TWO_ROW_GROUPS = ['finance', 'compliance'];
+function panelLayout(group, count) {
+  const columns = TWO_ROW_GROUPS.includes(group.key) ? Math.ceil(count / 2) : count;
+  return { columns, weight: columns };
+}
+
+/* Susunan panel per baris layar (urutan kiri ke kanan) */
+const SHOW_ALL_ROWS = [
+  ['finance', 'compliance'],
+  ['project', 'sales'],
+  ['operation', 'asset'],
+];
+
+/* Semua petak dalam satu panel */
+function renderPanel(group, kpis, all) {
+  const members = kpis.filter(k => k.group === group);
+  const { columns } = panelLayout(group, members.length);
+
+  const tiles = members.map(kpi => {
+    const [value, sub] = tileHeadline(kpi);
+    const name = escapeHtml(displayName(kpi));
+    return `<div class="tile" data-index="${all.indexOf(kpi)}">
+      <div class="tile-name" title="${name}">${name}</div>
+      <div class="tile-value"><b>${value}</b><span>${sub || '&nbsp;'}</span></div>
+      <div class="tile-chart"></div>
+    </div>`;
+  }).join('');
+
+  return { weight: panelLayout(group, members.length).weight, html: `<div class="panel"><h3>${escapeHtml(group.label)}</h3><div class="tiles" style="--cols:${columns}">${tiles}</div></div>` };
+}
+
+function renderShowAll(kpis) {
+  // 6 panel disusun 3 baris x 2 panel sesuai SHOW_ALL_ROWS
+  allViewEl.innerHTML = SHOW_ALL_ROWS.map(keys => {
+    const panels = keys.map(key => GROUPS.find(g => g.key === key))
+      .filter(group => kpis.some(k => k.group === group))
+      .map(group => renderPanel(group, kpis, kpis));
+    // Lebar panel sesuai bobot dari panelLayout()
+    const widths = panels.map(p => `minmax(0,${p.weight}fr)`).join(' ');
+    return `<div class="panel-row" style="grid-template-columns:${widths}">${panels.map(p => p.html).join('')}</div>`;
+  }).join('');
+
+  // Setelah petak tampil di layar, baru bisa diukur; lalu gambar grafik seukuran areanya
+  allViewEl.querySelectorAll('.tile').forEach(tile => {
+    const area = tile.querySelector('.tile-chart');
+    const W = area.clientWidth, H = area.clientHeight;
+    if (W > 0 && H > 0) {
+      area.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img">${drawTileChart(kpis[tile.dataset.index], W, H)}</svg>`;
+    }
+  });
+}
+
+
+/* ===================================================================
+   7) INTERAKSI DAN PROGRAM UTAMA
+   =================================================================== */
+
+const $ = id => document.getElementById(id);
+const cardsEl    = $('cards');
+const allViewEl  = $('all-view');
+const fileInput  = $('file-input');
+const pickLabel  = $('pick-label');
+const resetBtn   = $('reset');
+const showAllBtn = $('show-all');
+const fileNameEl = $('file-name');
+const errorEl    = $('error');
+
+/* Keadaan aplikasi. Hanya dua nilai, dan keduanya hanya hidup di memori halaman ini
+   (hilang saat halaman ditutup atau di-refresh; tidak pernah disimpan). */
+let kpiData = null;        // daftar KPI dari Excel; null = belum ada file
+let showAll = false;       // true = mode Show All
+
+/* Menggambar ulang sesuai keadaan sekarang. Dipanggil setiap ada perubahan. */
+function render() {
+  document.body.classList.toggle('mode-all', showAll);
+  const kpis = kpiData ?? templateKpis();
+  if (showAll) {
+    cardsEl.innerHTML = '';
+    renderShowAll(kpis);
+  } else {
+    allViewEl.innerHTML = '';
+    renderCards(kpis, kpiData ? renderCard : renderBlankCard);
+  }
+}
+
+/* Kembali ke keadaan kosong: data dihapus dari memori */
+function clearData() {
+  kpiData = null;
+  fileNameEl.textContent = 'Belum ada data. Pilih atau tarik file Excel KPI ke halaman ini.';
+  errorEl.textContent = '';
+  fileInput.value = '';
+  resetBtn.hidden = true;
+  pickLabel.textContent = 'Pilih file Excel';
+  render();
+}
+
+/* Membaca file Excel yang dipilih lalu menampilkannya */
+async function loadFile(file) {
+  if (!file) return;
+  clearData();
+  try {
+    kpiData = parseKpiTable(await readWorkbook(await file.arrayBuffer()));
+    fileNameEl.textContent = file.name + ' · ' + kpiData.length + ' indikator';
+    resetBtn.hidden = false;
+    pickLabel.textContent = 'Ganti file';
+    render();
+  } catch (error) {
+    clearData();
+    errorEl.textContent = error.message || 'File tidak dapat dibaca.';
+  }
+}
+
+fileInput.addEventListener('change', e => loadFile(e.target.files[0]));      // pilih file lewat tombol
+resetBtn.addEventListener('click', clearData);                                // tombol Hapus data
+
+addEventListener('dragover', e => e.preventDefault());                        // izinkan drop di seluruh halaman
+addEventListener('drop', e => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
+
+showAllBtn.addEventListener('click', () => {
+  showAll = !showAll;
+  showAllBtn.setAttribute('aria-pressed', showAll);
+  render();
+  scrollTo(0, 0);
+});
+
+addEventListener('resize', () => { if (showAll) render(); });                 // grafik Show All digambar ulang mengikuti ukuran layar
+
+/* Tombol "Back" browser bisa menampilkan halaman lama dari cache; pastikan data tidak ikut kembali */
+addEventListener('pageshow', e => { if (e.persisted) clearData(); });
+
+clearData();    // tampilan awal: kerangka kosong
+</script>
+</body>
+</html>
